@@ -1,0 +1,61 @@
+services:
+ mysql:
+   image: mysql:8.0
+   container_name: taipeigo-mysql
+   restart: always
+   environment:
+     MYSQL_ROOT_PASSWORD: 123456
+     MYSQL_DATABASE: taipeigo
+     MYSQL_USER: taipeigo_user
+     MYSQL_PASSWORD: taipeigo_password
+   ports:
+     - "3307:3306"
+   volumes:
+     - mysql_data:/var/lib/mysql
+     - ./Dump20260626:/docker-entrypoint-initdb.d
+   healthcheck:
+     test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p123456"]
+     interval: 5s
+     timeout: 5s
+     retries: 10
+
+
+ redis:
+   image: redis:7.0-alpine
+   container_name: taipeigo-redis
+   restart: always
+   ports:
+     - "6379:6379"
+   volumes:
+     - redis_data:/data
+
+
+ app:
+   build:
+     context: .
+     dockerfile: Dockerfile
+   container_name: taipeigo-app
+   ports:
+     - "8080:8080"
+   depends_on:
+     mysql:
+       condition: service_healthy
+     redis:
+       condition: service_started
+   environment:
+     - DB_HOST=mysql
+     - DB_PORT=3306
+     - DB_NAME=taipeigo
+     - DB_USERNAME=taipeigo_user
+     - DB_PASSWORD=taipeigo_password
+     - REDIS_HOST=redis
+     - REDIS_PORT=6379
+     - UPLOAD_DIR=/app/uploads/
+     - cart.redis.enabled=true
+   volumes:
+     - ./uploads:/app/uploads
+
+
+volumes:
+ mysql_data:
+ redis_data:
